@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirWatch</title>
+
+<style>
+
+body{
+margin:0;
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+font-family:sans-serif;
+background:linear-gradient(135deg,#020617,#0f172a);
+transition:1s;
+color:white;
+overflow:hidden;
+}
+
+/* Radar background animation */
+
+body::before{
+content:"";
+position:absolute;
+width:600px;
+height:600px;
+border-radius:50%;
+border:2px solid rgba(255,255,255,0.05);
+animation:radar 6s linear infinite;
+}
+
+@keyframes radar{
+0%{transform:scale(0.5);opacity:1;}
+100%{transform:scale(1.6);opacity:0;}
+}
+
+.app{
+width:360px;
+padding:25px;
+border-radius:28px;
+background:rgba(255,255,255,0.08);
+backdrop-filter:blur(25px);
+text-align:center;
+box-shadow:0 30px 70px rgba(0,0,0,0.5);
+position:relative;
+z-index:2;
+}
+
+.icon{font-size:28px;}
+.title{font-size:24px;font-weight:bold;}
+.location{font-size:13px;opacity:0.8;margin-bottom:10px;}
+
+.aqi{
+font-size:80px;
+font-weight:bold;
+margin:10px;
+transition:0.4s;
+}
+
+.status{font-weight:bold;margin-bottom:5px;}
+
+.tips{
+font-size:14px;
+background:rgba(255,255,255,0.08);
+padding:10px;
+border-radius:12px;
+margin-bottom:10px;
+}
+
+button{
+border:none;
+padding:12px 18px;
+border-radius:14px;
+font-size:15px;
+cursor:pointer;
+background:white;
+color:black;
+transition:0.3s;
+}
+
+button:hover{transform:scale(1.08);}
+
+.graph{
+height:80px;
+display:flex;
+align-items:flex-end;
+gap:4px;
+margin-top:10px;
+}
+
+.bar{
+flex:1;
+background:white;
+border-radius:4px;
+opacity:0.7;
+transition:0.4s;
+}
+
+.alert{
+margin-top:10px;
+font-size:13px;
+color:#f87171;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="icon">🌍</div>
+<div class="title">AirWatch</div>
+<div id="location" class="location">Duke marrë vendndodhjen...</div>
+
+<div id="aqi" class="aqi">--</div>
+<div id="status" class="status">...</div>
+
+<div id="tips" class="tips">...</div>
+
+<div id="graph" class="graph"></div>
+
+<div id="alert" class="alert"></div>
+
+<button onclick="getAir()">Refresh AQI</button>
+
+</div>
+
+<script>
+
+let history=[];
+let lastAlert=false;
+
+function getStatus(aqi){
+
+if(aqi<=50){
+document.body.style.background="linear-gradient(135deg,#022c22,#020617)";
+return {
+text:"Ajri është i pastër",
+color:"#22c55e",
+tips:"✅ Dil jashtë • Sport • Hap dritaret"
+};
+}
+else if(aqi<=100){
+document.body.style.background="linear-gradient(135deg,#422006,#020617)";
+return {
+text:"Cilësi mesatare",
+color:"#facc15",
+tips:"⚠️ Personat sensitiv të kenë kujdes"
+};
+}
+else{
+document.body.style.background="linear-gradient(135deg,#450a0a,#020617)";
+return {
+text:"Ajër i ndotur",
+color:"#ef4444",
+tips:"🚫 Qëndro brenda • Maskë • Shmang aktivitet fizik"
+};
+}
+
+}
+
+function renderGraph(){
+
+let graph=document.getElementById("graph");
+graph.innerHTML="";
+
+history.forEach(val=>{
+let bar=document.createElement("div");
+bar.className="bar";
+bar.style.height=(val/200*100)+"%";
+graph.appendChild(bar);
+});
+
+}
+
+function updateUI(aqi){
+
+let data=getStatus(aqi);
+
+let aqiEl=document.getElementById("aqi");
+let statusEl=document.getElementById("status");
+let tipsEl=document.getElementById("tips");
+let alertEl=document.getElementById("alert");
+
+aqiEl.style.transform="scale(1.2)";
+
+setTimeout(()=>{
+aqiEl.innerText=Math.round(aqi);
+statusEl.innerText=data.text;
+tipsEl.innerText=data.tips;
+aqiEl.style.color=data.color;
+aqiEl.style.transform="scale(1)";
+},200);
+
+if(aqi>120 && !lastAlert){
+alertEl.innerText="🚨 Paralajmërim: Ndotje e lartë!";
+lastAlert=true;
+}else if(aqi<=120){
+alertEl.innerText="";
+lastAlert=false;
+}
+
+history.push(aqi);
+if(history.length>14) history.shift();
+
+renderGraph();
+
+}
+
+async function getAir(){
+
+navigator.geolocation.getCurrentPosition(async pos=>{
+
+let lat=pos.coords.latitude;
+let lon=pos.coords.longitude;
+
+document.getElementById("location").innerText=
+"Lat:"+lat.toFixed(2)+" Lon:"+lon.toFixed(2);
+
+let url=`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi`;
+
+let res=await fetch(url);
+let data=await res.json();
+
+updateUI(data.current.european_aqi);
+
+});
+
+}
+
+getAir();
+
+</script>
+
+</body>
+</html>
